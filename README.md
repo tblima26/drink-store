@@ -1,76 +1,139 @@
-# 🍹 Drink Store
+<div align="center">
 
-API REST para gerenciar o catálogo de uma loja de bebidas: cadastrar, listar, editar e excluir bebidas, com os dados salvos no MongoDB Atlas.
+# 🍹 Drink Store API
 
-![Java](https://img.shields.io/badge/Java-17-orange)
-![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-brightgreen)
-![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-green)
+**API REST para gerenciar o catálogo de uma loja de bebidas**<br>
+Cadastre, liste, edite e exclua bebidas, com os dados salvos na nuvem pelo MongoDB Atlas.
 
-## Tecnologias
+<br>
 
-- **Java 17** e **Spring Boot 4.2**
-- **Spring Web MVC**: API REST
-- **Spring Data MongoDB**: persistência no MongoDB Atlas
-- **Spring Security**: login HTTP Basic nas rotas de escrita
-- **Bean Validation**: validação dos dados de entrada
-- **Spring Boot Actuator**: health check
-- **springboot4-dotenv**: leitura das variáveis do arquivo `.env`
-- **JUnit 5**: testes
+![Java](https://img.shields.io/badge/Java-17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.2-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB_Atlas-47A248?style=for-the-badge&logo=mongodb&logoColor=white)
+![Maven](https://img.shields.io/badge/Maven-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
+![JUnit5](https://img.shields.io/badge/JUnit_5-25A162?style=for-the-badge&logo=junit5&logoColor=white)
 
-## Pré-requisitos
+![Status](https://img.shields.io/badge/status-em_desenvolvimento-yellow?style=flat-square)
+![Arquitetura](https://img.shields.io/badge/arquitetura-Clean_Architecture-blueviolet?style=flat-square)
+![API](https://img.shields.io/badge/API-REST-informational?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-10_passando-success?style=flat-square)
+![Último commit](https://img.shields.io/github/last-commit/tblima26/drink-store?style=flat-square&label=%C3%BAltimo%20commit)
+![Tamanho](https://img.shields.io/github/repo-size/tblima26/drink-store?style=flat-square&label=tamanho)
+![Linguagem](https://img.shields.io/github/languages/top/tblima26/drink-store?style=flat-square)
 
-- JDK 17 ou superior
-- Uma conta no [MongoDB Atlas](https://www.mongodb.com/atlas) com um cluster criado
+<br>
 
-O Maven não precisa ser instalado: o projeto já traz o Maven Wrapper (`mvnw`).
+[Sobre](#-sobre) •
+[Tecnologias](#️-tecnologias) •
+[Como rodar](#-como-rodar) •
+[Endpoints](#-endpoints) •
+[Arquitetura](#️-arquitetura) •
+[Testes](#-testes)
 
-## Como rodar
+</div>
 
-1. **Clone o repositório**
+---
 
-   ```bash
-   git clone https://github.com/tblima26/drink-store.git
-   cd drink-store
-   ```
+## 📖 Sobre
 
-2. **Crie o arquivo `.env`** na raiz do projeto:
+O **Drink Store** é uma API REST que gerencia o catálogo de bebidas de uma loja. Ela foi construída com **Spring Boot 4** seguindo a **Clean Architecture**: as regras de negócio ficam isoladas de frameworks e do banco de dados.
 
-   ```properties
-   # MongoDB Atlas (Database > Connect > Drivers)
-   MONGODB_URI=mongodb+srv://USUARIO:SENHA@SEU-CLUSTER.mongodb.net/
+### ✨ Funcionalidades
 
-   # Credenciais do admin da API (usadas em POST/PUT/DELETE)
-   ADMIN_USERNAME=admin
-   ADMIN_PASSWORD=troque-esta-senha
-   ```
+- ✅ CRUD completo de bebidas (nome, descrição, preço e estoque)
+- 🔒 Leitura pública; criar, editar e excluir exigem login
+- 🛡️ Validação dos dados com mensagens de erro padronizadas ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457))
+- ☁️ Persistência no MongoDB Atlas, com preço armazenado como `Decimal128` (sem erro de arredondamento)
+- 🩺 Health check em `/actuator/health`
+- 🔑 Configuração por arquivo `.env`, fora do versionamento
+- 🧪 Regras de negócio testadas sem depender de banco
 
-   > O `.env` contém senhas e está no `.gitignore`. Nunca faça commit dele.
+---
 
-3. **Libere o seu IP no Atlas**: **Security > Network Access > Add Current IP Address**.
+## 🛠️ Tecnologias
 
-4. **Inicie a aplicação**
+| Tecnologia | Uso no projeto |
+|---|---|
+| <img src="https://cdn.simpleicons.org/openjdk" width="16"> **Java 17** | Linguagem |
+| <img src="https://cdn.simpleicons.org/springboot" width="16"> **Spring Boot 4.2** | Base da aplicação |
+| <img src="https://cdn.simpleicons.org/spring" width="16"> **Spring Web MVC** | Endpoints REST |
+| <img src="https://cdn.simpleicons.org/mongodb" width="16"> **Spring Data MongoDB** | Acesso ao MongoDB Atlas |
+| <img src="https://cdn.simpleicons.org/springsecurity" width="16"> **Spring Security** | Login HTTP Basic |
+| <img src="https://cdn.simpleicons.org/spring" width="16"> **Bean Validation** | Validação das requisições |
+| <img src="https://cdn.simpleicons.org/spring" width="16"> **Spring Boot Actuator** | Health check |
+| <img src="https://cdn.simpleicons.org/dotenv" width="16"> **springboot4-dotenv** | Leitura do arquivo `.env` |
+| <img src="https://cdn.simpleicons.org/junit5" width="16"> **JUnit 5** | Testes |
+| <img src="https://cdn.simpleicons.org/apachemaven" width="16"> **Maven Wrapper** | Build, sem precisar instalar o Maven |
 
-   ```bash
-   ./mvnw spring-boot:run        # Linux/macOS
-   mvnw.cmd spring-boot:run      # Windows
-   ```
+---
 
-   A API sobe em `http://localhost:8080`. No log deve aparecer `MongoDB conectado. Banco: drink-store`.
+## 🚀 Como rodar
 
-## Endpoints
+### Pré-requisitos
 
-| Método | Rota               | Login | Descrição                  | Sucesso |
-|--------|--------------------|:-----:|----------------------------|---------|
-| GET    | `/api/drinks`      |  não  | Lista todas as bebidas     | 200     |
-| GET    | `/api/drinks/{id}` |  não  | Busca uma bebida pelo id   | 200     |
-| POST   | `/api/drinks`      |  sim  | Cadastra uma bebida        | 201     |
-| PUT    | `/api/drinks/{id}` |  sim  | Atualiza uma bebida        | 200     |
-| DELETE | `/api/drinks/{id}` |  sim  | Exclui uma bebida          | 204     |
-| GET    | `/actuator/health` |  não  | Status da aplicação        | 200     |
+- ☕ **JDK 17** ou superior
+- 🍃 Conta no [MongoDB Atlas](https://www.mongodb.com/atlas) com um cluster criado
 
-As rotas com login usam HTTP Basic com o `ADMIN_USERNAME` e o `ADMIN_PASSWORD` do `.env`.
+### Passo a passo
 
-### Corpo da requisição (POST e PUT)
+**1. Clone o repositório**
+
+```bash
+git clone https://github.com/tblima26/drink-store.git
+cd drink-store
+```
+
+**2. Crie o arquivo `.env` na raiz do projeto**
+
+```properties
+# MongoDB Atlas (Database > Connect > Drivers)
+MONGODB_URI=mongodb+srv://USUARIO:SENHA@SEU-CLUSTER.mongodb.net/
+
+# Credenciais do admin da API (usadas em POST/PUT/DELETE)
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=troque-esta-senha
+```
+
+> [!CAUTION]
+> O `.env` contém senhas e já está no `.gitignore`. **Nunca** faça commit dele.
+
+**3. Libere o seu IP no Atlas**
+
+Acesse **Security → Network Access → Add Current IP Address**.
+
+> [!TIP]
+> Se aparecer o erro `SSLException: Received fatal alert: internal_error`, quase sempre é porque o IP não foi liberado.
+
+**4. Inicie a aplicação**
+
+```bash
+./mvnw spring-boot:run        # Linux / macOS
+mvnw.cmd spring-boot:run      # Windows
+```
+
+A API sobe em **http://localhost:8080**. Quando der certo, o log mostra:
+
+```
+MongoDB conectado. Banco: drink-store | Colecoes: [...]
+```
+
+---
+
+## 📡 Endpoints
+
+| Método | Rota | Login | Descrição | Sucesso |
+|:---:|---|:---:|---|:---:|
+| ![GET](https://img.shields.io/badge/GET-0F9D58?style=flat-square) | `/api/drinks` | 🌐 | Lista todas as bebidas | `200` |
+| ![GET](https://img.shields.io/badge/GET-0F9D58?style=flat-square) | `/api/drinks/{id}` | 🌐 | Busca uma bebida pelo id | `200` |
+| ![POST](https://img.shields.io/badge/POST-F4B400?style=flat-square) | `/api/drinks` | 🔒 | Cadastra uma bebida | `201` |
+| ![PUT](https://img.shields.io/badge/PUT-4285F4?style=flat-square) | `/api/drinks/{id}` | 🔒 | Atualiza uma bebida | `200` |
+| ![DELETE](https://img.shields.io/badge/DELETE-DB4437?style=flat-square) | `/api/drinks/{id}` | 🔒 | Exclui uma bebida | `204` |
+| ![GET](https://img.shields.io/badge/GET-0F9D58?style=flat-square) | `/actuator/health` | 🌐 | Status da aplicação | `200` |
+
+🌐 público · 🔒 exige login HTTP Basic com `ADMIN_USERNAME` e `ADMIN_PASSWORD` do `.env`
+
+### 📝 Corpo da requisição (POST e PUT)
 
 ```json
 {
@@ -81,16 +144,19 @@ As rotas com login usam HTTP Basic com o `ADMIN_USERNAME` e o `ADMIN_PASSWORD` d
 }
 ```
 
-| Campo         | Regra                                  |
-|---------------|----------------------------------------|
-| `name`        | obrigatório, até 100 caracteres        |
-| `description` | opcional, até 500 caracteres           |
-| `price`       | obrigatório, maior ou igual a zero     |
-| `stock`       | inteiro maior ou igual a zero          |
+| Campo | Tipo | Regra |
+|---|---|---|
+| `name` | texto | obrigatório, até 100 caracteres |
+| `description` | texto | opcional, até 500 caracteres |
+| `price` | decimal | obrigatório, maior ou igual a zero |
+| `stock` | inteiro | maior ou igual a zero |
 
-### Exemplos
+<details>
+<summary><b>💡 Exemplos com curl</b> (clique para abrir)</summary>
 
-Cadastrar uma bebida:
+<br>
+
+**Cadastrar uma bebida**
 
 ```bash
 curl -u admin:SUA_SENHA -X POST http://localhost:8080/api/drinks \
@@ -110,15 +176,34 @@ Resposta `201 Created`:
 }
 ```
 
-Listar as bebidas:
+**Listar as bebidas**
 
 ```bash
 curl http://localhost:8080/api/drinks
 ```
 
-### Erros
+**Atualizar uma bebida**
 
-Os erros seguem o formato padrão [ProblemDetail (RFC 9457)](https://www.rfc-editor.org/rfc/rfc9457):
+```bash
+curl -u admin:SUA_SENHA -X PUT http://localhost:8080/api/drinks/6b25a4bf97958bc836e62ed6 \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Coca-Cola Zero","description":"Lata 350ml","price":5.90,"stock":8}'
+```
+
+**Excluir uma bebida**
+
+```bash
+curl -u admin:SUA_SENHA -X DELETE http://localhost:8080/api/drinks/6b25a4bf97958bc836e62ed6
+```
+
+</details>
+
+<details>
+<summary><b>⚠️ Respostas de erro</b> (clique para abrir)</summary>
+
+<br>
+
+Os erros seguem o formato padrão **ProblemDetail** ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)):
 
 ```json
 {
@@ -128,46 +213,102 @@ Os erros seguem o formato padrão [ProblemDetail (RFC 9457)](https://www.rfc-edi
 }
 ```
 
-| Status | Quando acontece                              |
-|--------|----------------------------------------------|
-| 400    | Dados inválidos (nome vazio, preço negativo) |
-| 401    | Rota de escrita sem login ou com senha errada |
-| 404    | Bebida não encontrada                         |
+| Status | Quando acontece |
+|:---:|---|
+| `400` | Dados inválidos (nome vazio, preço ou estoque negativo) |
+| `401` | Rota protegida sem login ou com senha errada |
+| `404` | Bebida não encontrada |
 
-## Arquitetura
+</details>
 
-O projeto segue a **Clean Architecture**: o código é separado em camadas, e as dependências sempre apontam para dentro, em direção ao domínio.
+---
+
+## 🏛️ Arquitetura
+
+O projeto segue a **Clean Architecture**: o código é dividido em camadas, e as dependências sempre apontam **para dentro**, em direção ao domínio.
+
+```mermaid
+flowchart LR
+    Client([👤 Cliente HTTP]) --> Web
+
+    subgraph Web["🌐 web"]
+        Controller[DrinkController]
+    end
+
+    subgraph App["⚙️ application"]
+        Service[DrinkService]
+    end
+
+    subgraph Domain["💎 domain"]
+        Drink[Drink]
+        Port[[DrinkRepository]]
+    end
+
+    subgraph Infra["🔌 infrastructure"]
+        Adapter[MongoDrinkRepository]
+    end
+
+    Controller --> Service
+    Service --> Drink
+    Service --> Port
+    Adapter -. implementa .-> Port
+    Adapter --> DB[(🍃 MongoDB Atlas)]
+```
+
+| Camada | Responsabilidade | Depende de |
+|---|---|---|
+| 💎 `domain` | Regras de negócio. Java puro, sem Spring | nada |
+| ⚙️ `application` | Casos de uso (criar, listar, editar, excluir) | `domain` |
+| 🔌 `infrastructure` | MongoDB, segurança e configuração do Spring | `domain`, `application` |
+| 🌐 `web` | Controller REST, DTOs e tratamento de erros | `application`, `domain` |
+
+<details>
+<summary><b>📂 Estrutura de pastas</b> (clique para abrir)</summary>
+
+<br>
 
 ```
 src/main/java/com/thiago/drink_store
-├── domain/                  Regras de negócio. Java puro, sem Spring.
-│   ├── model/               Drink: entidade e validações
-│   ├── repository/          DrinkRepository: interface (porta)
-│   └── exception/           DrinkNotFoundException
-├── application/             Casos de uso (DrinkService). Só conhece o domínio.
-├── infrastructure/          Detalhes técnicos.
-│   ├── persistence/         Implementação do repositório com MongoDB
-│   └── config/              Segurança, registro de beans, checagem do Mongo
-└── web/                     Entrada HTTP: controller, DTOs, tratamento de erros
+├── 💎 domain/
+│   ├── model/                Drink (entidade e validações)
+│   ├── repository/           DrinkRepository (interface / porta)
+│   └── exception/            DrinkNotFoundException
+├── ⚙️ application/
+│   └── DrinkService          Casos de uso
+├── 🔌 infrastructure/
+│   ├── persistence/          DrinkDocument, MongoDrinkRepository
+│   └── config/               SecurityConfig, UseCaseConfig, MongoConnectionCheck
+└── 🌐 web/
+    ├── DrinkController       Endpoints REST
+    ├── GlobalExceptionHandler
+    └── dto/                  DrinkRequest, DrinkResponse
 ```
 
-```
-web  ──►  application  ──►  domain  ◄──  infrastructure
-```
+</details>
 
-Na prática:
+> [!NOTE]
+> **Por que isso importa?** As regras de negócio (por exemplo, "preço não pode ser negativo") podem ser testadas sem banco nem servidor. E trocar o MongoDB por outro banco exige mudar apenas `infrastructure/persistence`.
 
-- As regras de negócio (por exemplo, "preço não pode ser negativo") ficam em `domain` e podem ser testadas sem banco nem servidor.
-- Trocar o MongoDB por outro banco exige mudar apenas `infrastructure/persistence`.
+---
 
-## Testes
+## 🧪 Testes
 
 ```bash
 ./mvnw test
 ```
 
-| Teste                        | O que cobre                         | Precisa do Atlas? |
-|------------------------------|-------------------------------------|:-----------------:|
-| `DrinkTest`                  | Regras da entidade `Drink`          | não               |
-| `DrinkServiceTest`           | Casos de uso, com repositório em memória | não          |
-| `DrinkStoreApplicationTests` | Sobe a aplicação inteira            | sim               |
+| Teste | O que cobre | Precisa do Atlas? |
+|---|---|:---:|
+| `DrinkTest` | Regras da entidade `Drink` | ❌ |
+| `DrinkServiceTest` | Casos de uso, com repositório em memória | ❌ |
+| `DrinkStoreApplicationTests` | Sobe a aplicação inteira | ✅ |
+
+---
+
+<div align="center">
+
+Feito com ☕ e 🍹 por **[tblima26](https://github.com/tblima26)**
+
+⭐ Se este projeto te ajudou, deixe uma estrela!
+
+</div>
