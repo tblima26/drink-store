@@ -19,5 +19,11 @@ public interface DrinkRepository {
 
     boolean existsById(String id);
 
+    /** Existe bebida com este nome? (ignora maiusculas/minusculas) */
+    boolean existsByName(String name);
+
+    /** Existe OUTRA bebida (id diferente) com este nome? Usado na edicao. */
+    boolean existsByNameAndIdNot(String name, String id);
+
     void deleteById(String id);
 }

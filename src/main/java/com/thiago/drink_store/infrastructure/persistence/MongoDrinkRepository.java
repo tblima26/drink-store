@@ -3,8 +3,10 @@ package com.thiago.drink_store.infrastructure.persistence;
 import java.util.List;
 import java.util.Optional;
 
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Repository;
 
+import com.thiago.drink_store.domain.exception.DrinkAlreadyExistsException;
 import com.thiago.drink_store.domain.model.Drink;
 import com.thiago.drink_store.domain.repository.DrinkRepository;
 
@@ -20,7 +22,22 @@ public class MongoDrinkRepository implements DrinkRepository {
 
     @Override
     public Drink save(Drink drink) {
-        return mongo.save(DrinkDocument.fromDomain(drink)).toDomain();
+        try {
+            return mongo.save(DrinkDocument.fromDomain(drink)).toDomain();
+        } catch (DuplicateKeyException e) {
+            // O indice unico do Mongo barrou (ex.: dois cadastros iguais ao mesmo tempo)
+            throw new DrinkAlreadyExistsException(drink.name());
+        }
+    }
+
+    @Override
+    public boolean existsByName(String name) {
+        return mongo.existsByNameIgnoreCase(name);
+    }
+
+    @Override
+    public boolean existsByNameAndIdNot(String name, String id) {
+        return mongo.existsByNameIgnoreCaseAndIdNot(name, id);
     }
 
     @Override

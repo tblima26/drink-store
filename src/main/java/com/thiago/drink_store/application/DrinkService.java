@@ -3,6 +3,7 @@ package com.thiago.drink_store.application;
 import java.math.BigDecimal;
 import java.util.List;
 
+import com.thiago.drink_store.domain.exception.DrinkAlreadyExistsException;
 import com.thiago.drink_store.domain.exception.DrinkNotFoundException;
 import com.thiago.drink_store.domain.model.Drink;
 import com.thiago.drink_store.domain.repository.DrinkRepository;
@@ -21,7 +22,11 @@ public class DrinkService {
     }
 
     public Drink create(String name, String description, BigDecimal price, int stock) {
-        return repository.save(Drink.create(name, description, price, stock));
+        Drink drink = Drink.create(name, description, price, stock);
+        if (repository.existsByName(drink.name())) {
+            throw new DrinkAlreadyExistsException(drink.name());
+        }
+        return repository.save(drink);
     }
 
     public List<Drink> listAll() {
@@ -33,8 +38,11 @@ public class DrinkService {
     }
 
     public Drink update(String id, String name, String description, BigDecimal price, int stock) {
-        Drink current = getById(id);
-        return repository.save(current.update(name, description, price, stock));
+        Drink updated = getById(id).update(name, description, price, stock);
+        if (repository.existsByNameAndIdNot(updated.name(), id)) {
+            throw new DrinkAlreadyExistsException(updated.name());
+        }
+        return repository.save(updated);
     }
 
     public void delete(String id) {

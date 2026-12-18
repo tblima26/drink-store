@@ -17,7 +17,7 @@ Cadastre, liste, edite e exclua bebidas, com os dados salvos na nuvem pelo Mongo
 ![Status](https://img.shields.io/badge/status-em_desenvolvimento-yellow?style=flat-square)
 ![Arquitetura](https://img.shields.io/badge/arquitetura-Clean_Architecture-blueviolet?style=flat-square)
 ![API](https://img.shields.io/badge/API-REST-informational?style=flat-square)
-![Testes](https://img.shields.io/badge/testes-10_passando-success?style=flat-square)
+![Testes](https://img.shields.io/badge/testes-13_passando-success?style=flat-square)
 ![Último commit](https://img.shields.io/github/last-commit/tblima26/drink-store?style=flat-square&label=%C3%BAltimo%20commit)
 ![Tamanho](https://img.shields.io/github/repo-size/tblima26/drink-store?style=flat-square&label=tamanho)
 ![Linguagem](https://img.shields.io/github/languages/top/tblima26/drink-store?style=flat-square)
@@ -42,6 +42,7 @@ O **Drink Store** é uma API REST que gerencia o catálogo de bebidas de uma loj
 ### ✨ Funcionalidades
 
 - ✅ CRUD completo de bebidas (nome, descrição, preço e estoque)
+- 🚫 Bloqueio de bebidas duplicadas: nome único, sem diferenciar maiúsculas e minúsculas
 - 🔒 Leitura pública; criar, editar e excluir exigem login
 - 🛡️ Validação dos dados com mensagens de erro padronizadas ([RFC 9457](https://www.rfc-editor.org/rfc/rfc9457))
 - ☁️ Persistência no MongoDB Atlas, com preço armazenado como `Decimal128` (sem erro de arredondamento)
@@ -218,6 +219,7 @@ Os erros seguem o formato padrão **ProblemDetail** ([RFC 9457](https://www.rfc-
 | `400` | Dados inválidos (nome vazio, preço ou estoque negativo) |
 | `401` | Rota protegida sem login ou com senha errada |
 | `404` | Bebida não encontrada |
+| `409` | Já existe uma bebida com o mesmo nome (sem diferenciar maiúsculas e minúsculas) |
 
 </details>
 

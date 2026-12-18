@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.thiago.drink_store.domain.exception.DrinkAlreadyExistsException;
 import com.thiago.drink_store.domain.exception.DrinkNotFoundException;
 import com.thiago.drink_store.domain.model.Drink;
 import com.thiago.drink_store.domain.repository.DrinkRepository;
@@ -58,6 +59,33 @@ class DrinkServiceTest {
     }
 
     @Test
+    void createRejectsDuplicateNameIgnoringCase() {
+        service.create("Red Bull", "Lata 250ml", new BigDecimal("9.90"), 6);
+
+        assertThrows(DrinkAlreadyExistsException.class,
+                () -> service.create("  red bull ", "Lata 250ml", new BigDecimal("9.90"), 6));
+        assertEquals(1, service.listAll().size());
+    }
+
+    @Test
+    void updateRejectsNameOfAnotherDrink() {
+        service.create("Pepsi", null, BigDecimal.TEN, 1);
+        Drink sprite = service.create("Sprite", null, BigDecimal.TEN, 1);
+
+        assertThrows(DrinkAlreadyExistsException.class,
+                () -> service.update(sprite.id(), "PEPSI", null, BigDecimal.TEN, 1));
+    }
+
+    @Test
+    void updateKeepingSameNameIsAllowed() {
+        Drink sprite = service.create("Sprite", null, BigDecimal.TEN, 1);
+
+        Drink updated = service.update(sprite.id(), "Sprite", "Lata 350ml", BigDecimal.ONE, 5);
+
+        assertEquals(5, updated.stock());
+    }
+
+    @Test
     void missingDrinkThrowsNotFound() {
         assertThrows(DrinkNotFoundException.class, () -> service.getById("nao-existe"));
         assertThrows(DrinkNotFoundException.class, () -> service.delete("nao-existe"));
@@ -92,6 +120,17 @@ class DrinkServiceTest {
         @Override
         public void deleteById(String id) {
             data.remove(id);
+        }
+
+        @Override
+        public boolean existsByName(String name) {
+            return data.values().stream().anyMatch(d -> d.name().equalsIgnoreCase(name));
+        }
+
+        @Override
+        public boolean existsByNameAndIdNot(String name, String id) {
+            return data.values().stream()
+                    .anyMatch(d -> d.name().equalsIgnoreCase(name) && !d.id().equals(id));
         }
     }
 }
