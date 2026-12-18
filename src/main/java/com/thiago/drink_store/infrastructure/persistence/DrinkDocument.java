@@ -22,7 +22,8 @@ public record DrinkDocument(
         return new DrinkDocument(drink.id(), drink.name(), drink.description(), drink.price(), drink.stock());
     }
 
-    Drink toDomain() {
-        return new Drink(id, name, description, price, stock);
+    static Drink toDomain(DrinkDocument document) {
+        return new Drink(document.id(), document.name(), document.description(),
+                document.price(), document.stock());
     }
 }

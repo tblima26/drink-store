@@ -23,7 +23,7 @@ public class MongoDrinkRepository implements DrinkRepository {
     @Override
     public Drink save(Drink drink) {
         try {
-            return mongo.save(DrinkDocument.fromDomain(drink)).toDomain();
+            return DrinkDocument.toDomain(mongo.save(DrinkDocument.fromDomain(drink)));
         } catch (DuplicateKeyException e) {
             // O indice unico do Mongo barrou (ex.: dois cadastros iguais ao mesmo tempo)
             throw new DrinkAlreadyExistsException(drink.name());
