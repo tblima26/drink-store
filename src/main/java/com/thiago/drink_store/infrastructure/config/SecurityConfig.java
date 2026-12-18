@@ -10,8 +10,8 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 
 /**
- * Leitura (GET) e publica; criar, alterar e excluir exige login HTTP Basic
- * com ADMIN_USERNAME / ADMIN_PASSWORD do arquivo .env.
+ * Leitura (GET), health check e Swagger são públicos; criar, alterar e excluir
+ * exige login HTTP Basic com ADMIN_USERNAME / ADMIN_PASSWORD do arquivo .env.
  */
 @Configuration
 public class SecurityConfig {
@@ -19,10 +19,11 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
-                .csrf(csrf -> csrf.disable()) // API REST sem sessao/cookies
+                .csrf(csrf -> csrf.disable()) // API REST sem sessão/cookies
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
+                        .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/drinks/**").permitAll()
                         .anyRequest().authenticated())
                 .httpBasic(withDefaults());

@@ -1,13 +1,15 @@
 package com.thiago.drink_store.domain.repository;
 
-import java.util.List;
 import java.util.Optional;
 
 import com.thiago.drink_store.domain.model.Drink;
+import com.thiago.drink_store.domain.model.DrinkFilter;
+import com.thiago.drink_store.domain.model.PageQuery;
+import com.thiago.drink_store.domain.model.PageResult;
 
 /**
- * Porta de saida: o dominio diz O QUE precisa, a infraestrutura decide COMO
- * (hoje MongoDB; amanha poderia ser outro banco sem mudar o dominio).
+ * Porta de saída: o domínio diz O QUE precisa, a infraestrutura decide COMO
+ * (hoje MongoDB; amanhã poderia ser outro banco sem mudar o domínio).
  */
 public interface DrinkRepository {
 
@@ -15,15 +17,16 @@ public interface DrinkRepository {
 
     Optional<Drink> findById(String id);
 
-    List<Drink> findAll();
+    /** Busca paginada, com filtros opcionais. */
+    PageResult<Drink> search(DrinkFilter filter, PageQuery pageQuery);
 
     boolean existsById(String id);
 
-    /** Existe bebida com este nome? (ignora maiusculas/minusculas) */
+    void deleteById(String id);
+
+    /** Existe bebida com este nome? Ignora maiúsculas/minúsculas e acentos. */
     boolean existsByName(String name);
 
-    /** Existe OUTRA bebida (id diferente) com este nome? Usado na edicao. */
+    /** Existe OUTRA bebida (id diferente) com este nome? Usado na edição. */
     boolean existsByNameAndIdNot(String name, String id);
-
-    void deleteById(String id);
 }
