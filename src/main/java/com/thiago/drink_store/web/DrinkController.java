@@ -80,10 +80,10 @@ public class DrinkController {
     }
 
     @PostMapping
-    @Operation(summary = "Cadastra uma bebida", security = @SecurityRequirement(name = OpenApiConfig.BASIC_AUTH))
+    @Operation(summary = "Cadastra uma bebida", security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
     @ApiResponse(responseCode = "201", description = "Bebida cadastrada")
     @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "401", description = "Login ausente ou inválido", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Token ausente, inválido ou expirado", content = @Content)
     @ApiResponse(responseCode = "409", description = "Já existe bebida com esse nome", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<DrinkResponse> create(@Valid @RequestBody DrinkRequest request) {
         DrinkResponse created = DrinkResponse.from(drinkService.create(
@@ -92,10 +92,10 @@ public class DrinkController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Atualiza uma bebida", security = @SecurityRequirement(name = OpenApiConfig.BASIC_AUTH))
+    @Operation(summary = "Atualiza uma bebida", security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
     @ApiResponse(responseCode = "200", description = "Bebida atualizada")
     @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "401", description = "Login ausente ou inválido", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Token ausente, inválido ou expirado", content = @Content)
     @ApiResponse(responseCode = "404", description = "Bebida não encontrada", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "Já existe outra bebida com esse nome", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public DrinkResponse update(@PathVariable String id, @Valid @RequestBody DrinkRequest request) {
@@ -104,9 +104,9 @@ public class DrinkController {
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Exclui uma bebida", security = @SecurityRequirement(name = OpenApiConfig.BASIC_AUTH))
+    @Operation(summary = "Exclui uma bebida", security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
     @ApiResponse(responseCode = "204", description = "Bebida excluída")
-    @ApiResponse(responseCode = "401", description = "Login ausente ou inválido", content = @Content)
+    @ApiResponse(responseCode = "401", description = "Token ausente, inválido ou expirado", content = @Content)
     @ApiResponse(responseCode = "404", description = "Bebida não encontrada", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     public ResponseEntity<Void> delete(@PathVariable String id) {
         drinkService.delete(id);

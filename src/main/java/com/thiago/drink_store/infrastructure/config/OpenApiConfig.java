@@ -12,7 +12,7 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 @Configuration
 public class OpenApiConfig {
 
-    public static final String BASIC_AUTH = "basicAuth";
+    public static final String BEARER_AUTH = "bearerAuth";
 
     @Bean
     OpenAPI drinkStoreOpenApi() {
@@ -21,9 +21,10 @@ public class OpenApiConfig {
                         .title("Drink Store API")
                         .version("1.0")
                         .description("API REST para gerenciar o catálogo de uma loja de bebidas. "
-                                + "Consultas são públicas; cadastrar, editar e excluir exigem login "
-                                + "(botão Authorize, com ADMIN_USERNAME e ADMIN_PASSWORD do .env)."))
-                .components(new Components().addSecuritySchemes(BASIC_AUTH,
-                        new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("basic")));
+                                + "Consultas são públicas; cadastrar, editar e excluir exigem um token JWT. "
+                                + "Faça login em POST /api/auth/login com ADMIN_USERNAME e ADMIN_PASSWORD do .env, "
+                                + "copie o accessToken e cole no botão Authorize."))
+                .components(new Components().addSecuritySchemes(BEARER_AUTH,
+                        new SecurityScheme().type(SecurityScheme.Type.HTTP).scheme("bearer").bearerFormat("JWT")));
     }
 }

@@ -3,11 +3,12 @@ package com.thiago.drink_store.web;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,6 +20,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.query.Query;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -40,18 +42,20 @@ import com.thiago.drink_store.infrastructure.persistence.DrinkDocument;
 @Testcontainers(disabledWithoutDocker = true)
 class DrinkApiIntegrationTest {
 
-    private static final RequestPostProcessor ADMIN = httpBasic("admin-teste", "senha-teste");
-
     @Autowired
     private MockMvc mvc;
 
     @Autowired
     private MongoTemplate mongoTemplate;
 
+    /** Adiciona "Authorization: Bearer <token>" com um token obtido no login. */
+    private RequestPostProcessor admin;
+
     @BeforeEach
-    void cleanDatabase() {
+    void setUp() throws Exception {
         // remove os documentos, mas mantém a coleção e o índice único
         mongoTemplate.remove(new Query(), DrinkDocument.class);
+        admin = bearer(login("admin-teste", "senha-teste"));
     }
 
     // ---------- CRUD ----------
@@ -72,7 +76,7 @@ class DrinkApiIntegrationTest {
     void updatesDrink() throws Exception {
         String id = createDrink("Coca-Cola", "5.50", 10);
 
-        mvc.perform(json(put("/api/drinks/" + id), drinkJson("Coca-Cola Zero", "5.90", 8)).with(ADMIN))
+        mvc.perform(json(put("/api/drinks/" + id), drinkJson("Coca-Cola Zero", "5.90", 8)).with(admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Coca-Cola Zero"))
                 .andExpect(jsonPath("$.stock").value(8));
@@ -82,7 +86,7 @@ class DrinkApiIntegrationTest {
     void deletesDrink() throws Exception {
         String id = createDrink("Coca-Cola", "5.50", 10);
 
-        mvc.perform(delete("/api/drinks/" + id).with(ADMIN)).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/drinks/" + id).with(admin)).andExpect(status().isNoContent());
         mvc.perform(get("/api/drinks/" + id))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail", containsString("Bebida não encontrada")));
@@ -97,16 +101,57 @@ class DrinkApiIntegrationTest {
     }
 
     @Test
-    void writeWithWrongPasswordReturns401() throws Exception {
-        mvc.perform(json(post("/api/drinks"), drinkJson("Pepsi", "4.50", 1)).with(httpBasic("admin-teste", "errada")))
+    void writeWithInvalidTokenReturns401() throws Exception {
+        mvc.perform(json(post("/api/drinks"), drinkJson("Pepsi", "4.50", 1)).with(bearer("token-falso")))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void loginReturnsBearerToken() throws Exception {
+        mvc.perform(json(post("/api/auth/login"), loginJson("admin-teste", "senha-teste")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken", notNullValue()))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresIn").value(3600));
+    }
+
+    @Test
+    void loginWithWrongPasswordReturns401() throws Exception {
+        mvc.perform(json(post("/api/auth/login"), loginJson("admin-teste", "errada")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Usuário ou senha inválidos"));
+    }
+
+    @Test
+    void loginWithBlankFieldsReturns400() throws Exception {
+        mvc.perform(json(post("/api/auth/login"), loginJson("", "")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors", hasSize(2)));
+    }
+
+    @Test
+    void allowsCorsPreflightFromAngular() throws Exception {
+        mvc.perform(options("/api/drinks")
+                        .header(HttpHeaders.ORIGIN, "http://localhost:4200")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "authorization,content-type"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:4200"));
+    }
+
+    @Test
+    void rejectsCorsFromUnknownOrigin() throws Exception {
+        mvc.perform(options("/api/drinks")
+                        .header(HttpHeaders.ORIGIN, "http://site-estranho.com")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "POST"))
+                .andExpect(status().isForbidden());
     }
 
     // ---------- Item 1: mensagens de validação ----------
 
     @Test
     void invalidBodyListsEachFieldError() throws Exception {
-        mvc.perform(json(post("/api/drinks"), "{\"name\":\"\",\"price\":-1}").with(ADMIN))
+        mvc.perform(json(post("/api/drinks"), "{\"name\":\"\",\"price\":-1}").with(admin))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Um ou mais campos estão inválidos"))
                 .andExpect(jsonPath("$.errors", hasSize(3)))
@@ -119,7 +164,7 @@ class DrinkApiIntegrationTest {
 
     @Test
     void malformedJsonReturnsClearMessage() throws Exception {
-        mvc.perform(json(post("/api/drinks"), "{ isto nao e json").with(ADMIN))
+        mvc.perform(json(post("/api/drinks"), "{ isto nao e json").with(admin))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail", containsString("não é um JSON válido")));
     }
@@ -208,7 +253,7 @@ class DrinkApiIntegrationTest {
     void rejectsDuplicateNameIgnoringCaseAndAccents() throws Exception {
         createDrink("Guaraná Antarctica", "4.50", 15);
 
-        mvc.perform(json(post("/api/drinks"), drinkJson("GUARANA antarctica", "4.50", 15)).with(ADMIN))
+        mvc.perform(json(post("/api/drinks"), drinkJson("GUARANA antarctica", "4.50", 15)).with(admin))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail", containsString("Já existe")));
     }
@@ -218,7 +263,7 @@ class DrinkApiIntegrationTest {
         createDrink("Pepsi", "4.50", 1);
         String spriteId = createDrink("Sprite", "4.50", 1);
 
-        mvc.perform(json(put("/api/drinks/" + spriteId), drinkJson("pépsi", "4.50", 1)).with(ADMIN))
+        mvc.perform(json(put("/api/drinks/" + spriteId), drinkJson("pépsi", "4.50", 1)).with(admin))
                 .andExpect(status().isConflict());
     }
 
@@ -235,10 +280,30 @@ class DrinkApiIntegrationTest {
     // ---------- Auxiliares ----------
 
     private String createDrink(String name, String price, int stock) throws Exception {
-        String body = mvc.perform(json(post("/api/drinks"), drinkJson(name, price, stock)).with(ADMIN))
+        String body = mvc.perform(json(post("/api/drinks"), drinkJson(name, price, stock)).with(admin))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         return com.jayway.jsonpath.JsonPath.read(body, "$.id");
+    }
+
+    private String login(String username, String password) throws Exception {
+        String body = mvc.perform(json(post("/api/auth/login"), loginJson(username, password)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return com.jayway.jsonpath.JsonPath.read(body, "$.accessToken");
+    }
+
+    private static RequestPostProcessor bearer(String token) {
+        return request -> {
+            request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
+            return request;
+        };
+    }
+
+    private static String loginJson(String username, String password) {
+        return """
+                {"username":"%s","password":"%s"}
+                """.formatted(username, password);
     }
 
     private static MockHttpServletRequestBuilder json(MockHttpServletRequestBuilder request, String body) {
