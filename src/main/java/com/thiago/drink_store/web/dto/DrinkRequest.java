@@ -10,8 +10,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
-/** Corpo JSON recebido em POST e PUT /api/drinks. */
-@Schema(description = "Dados para cadastrar ou atualizar uma bebida")
+/** Corpo JSON recebido em POST /api/drinks (cadastro). */
+@Schema(description = "Dados para cadastrar uma bebida")
 public record DrinkRequest(
 
         @Schema(description = "Nome da bebida (único, sem diferenciar maiúsculas e acentos)", example = "Coca-Cola")
@@ -29,7 +29,7 @@ public record DrinkRequest(
         @Digits(integer = 8, fraction = 2, message = "deve ter no máximo 2 casas decimais")
         BigDecimal price,
 
-        @Schema(description = "Quantidade em estoque", example = "10")
+        @Schema(description = "Estoque inicial (registrado como uma entrada)", example = "10")
         @NotNull(message = "é obrigatório")
         @Min(value = 0, message = "deve ser maior ou igual a 0")
         Integer stock) {

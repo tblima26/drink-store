@@ -21,6 +21,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 import com.thiago.drink_store.domain.exception.DrinkAlreadyExistsException;
 import com.thiago.drink_store.domain.exception.DrinkNotFoundException;
+import com.thiago.drink_store.domain.exception.InsufficientStockException;
 
 /**
  * Converte erros em respostas HTTP padronizadas (ProblemDetail, RFC 9457).
@@ -36,6 +37,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(DrinkAlreadyExistsException.class)
     ProblemDetail handleDuplicate(DrinkAlreadyExistsException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
+    @ExceptionHandler(InsufficientStockException.class)
+    ProblemDetail handleInsufficientStock(InsufficientStockException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 

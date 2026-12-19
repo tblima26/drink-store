@@ -6,39 +6,37 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
-import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
-import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.thiago.drink_store.domain.exception.DrinkAlreadyExistsException;
 import com.thiago.drink_store.domain.exception.DrinkNotFoundException;
+import com.thiago.drink_store.domain.exception.InsufficientStockException;
 import com.thiago.drink_store.domain.model.Drink;
 import com.thiago.drink_store.domain.model.DrinkFilter;
 import com.thiago.drink_store.domain.model.DrinkSortField;
+import com.thiago.drink_store.domain.model.MovementType;
 import com.thiago.drink_store.domain.model.PageQuery;
 import com.thiago.drink_store.domain.model.PageResult;
-import com.thiago.drink_store.domain.repository.DrinkRepository;
+import com.thiago.drink_store.domain.model.StockMovement;
 
-/** Testa os casos de uso sem banco: um repositório em memória substitui o MongoDB. */
+/** Testa os casos de uso sem banco: repositórios em memória substituem o MongoDB. */
 class DrinkServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-01-01T10:00:00Z");
     private static final PageQuery ALL = new PageQuery(0, 100, DrinkSortField.NAME, true);
 
+    private InMemoryStockMovementRepository movements;
     private DrinkService service;
 
     @BeforeEach
     void setUp() {
-        service = new DrinkService(new InMemoryDrinkRepository(), Clock.fixed(NOW, ZoneOffset.UTC));
+        movements = new InMemoryStockMovementRepository();
+        service = new DrinkService(new InMemoryDrinkRepository(), movements, Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     @Test
@@ -51,13 +49,32 @@ class DrinkServiceTest {
     }
 
     @Test
-    void updateChangesData() {
+    void createRecordsInitialStockAsEntry() {
         Drink created = service.create("Guaraná", "2L", new BigDecimal("9.90"), 20);
 
-        Drink updated = service.update(created.id(), "Guaraná Zero", "2L", new BigDecimal("10.50"), 15);
+        assertEquals(1, movements.saved.size());
+        StockMovement entry = movements.saved.get(0);
+        assertEquals(created.id(), entry.drinkId());
+        assertEquals(MovementType.IN, entry.type());
+        assertEquals(20, entry.quantity());
+    }
+
+    @Test
+    void createWithZeroStockRecordsNoMovement() {
+        service.create("Guaraná", "2L", new BigDecimal("9.90"), 0);
+
+        assertTrue(movements.saved.isEmpty());
+    }
+
+    @Test
+    void updateChangesDataButKeepsStock() {
+        Drink created = service.create("Guaraná", "2L", new BigDecimal("9.90"), 20);
+
+        Drink updated = service.update(created.id(), "Guaraná Zero", "2L", new BigDecimal("10.50"));
 
         assertEquals("Guaraná Zero", service.getById(created.id()).name());
-        assertEquals(15, updated.stock());
+        assertEquals(new BigDecimal("10.50"), updated.price());
+        assertEquals(20, updated.stock());
     }
 
     @Test
@@ -74,7 +91,9 @@ class DrinkServiceTest {
         assertThrows(DrinkNotFoundException.class, () -> service.getById("nao-existe"));
         assertThrows(DrinkNotFoundException.class, () -> service.delete("nao-existe"));
         assertThrows(DrinkNotFoundException.class,
-                () -> service.update("nao-existe", "X", null, BigDecimal.ONE, 1));
+                () -> service.update("nao-existe", "X", null, BigDecimal.ONE));
+        assertThrows(DrinkNotFoundException.class,
+                () -> service.moveStock("nao-existe", MovementType.IN, 1));
     }
 
     @Test
@@ -92,16 +111,16 @@ class DrinkServiceTest {
         Drink sprite = service.create("Sprite", null, BigDecimal.TEN, 1);
 
         assertThrows(DrinkAlreadyExistsException.class,
-                () -> service.update(sprite.id(), "PEPSI", null, BigDecimal.TEN, 1));
+                () -> service.update(sprite.id(), "PEPSI", null, BigDecimal.TEN));
     }
 
     @Test
     void updateKeepingSameNameIsAllowed() {
         Drink sprite = service.create("Sprite", null, BigDecimal.TEN, 1);
 
-        Drink updated = service.update(sprite.id(), "Sprite", "Lata 350ml", BigDecimal.ONE, 5);
+        Drink updated = service.update(sprite.id(), "Sprite", "Lata 350ml", BigDecimal.ONE);
 
-        assertEquals(5, updated.stock());
+        assertEquals("Lata 350ml", updated.description());
     }
 
     @Test
@@ -116,65 +135,47 @@ class DrinkServiceTest {
         assertEquals("Coca-Cola", result.content().get(0).name());
     }
 
-    /** Repositório em memória que imita as regras do MongoDB usadas pela aplicação. */
-    private static class InMemoryDrinkRepository implements DrinkRepository {
-        private final Map<String, Drink> data = new HashMap<>();
+    // ---------- Entradas e saídas ----------
 
-        @Override
-        public Drink save(Drink drink) {
-            String id = drink.id() != null ? drink.id() : UUID.randomUUID().toString();
-            Drink saved = new Drink(id, drink.name(), drink.description(), drink.price(),
-                    drink.stock(), drink.createdAt(), drink.updatedAt());
-            data.put(id, saved);
-            return saved;
-        }
+    @Test
+    void entryIncreasesStockAndIsRecorded() {
+        Drink drink = service.create("Pepsi", null, BigDecimal.TEN, 10);
 
-        @Override
-        public Optional<Drink> findById(String id) {
-            return Optional.ofNullable(data.get(id));
-        }
+        Drink after = service.moveStock(drink.id(), MovementType.IN, 24);
 
-        @Override
-        public PageResult<Drink> search(DrinkFilter filter, PageQuery pageQuery) {
-            List<Drink> matches = data.values().stream()
-                    .filter(d -> filter.name() == null || d.name().toLowerCase().contains(filter.name().toLowerCase()))
-                    .filter(d -> filter.minPrice() == null || d.price().compareTo(filter.minPrice()) >= 0)
-                    .filter(d -> filter.maxPrice() == null || d.price().compareTo(filter.maxPrice()) <= 0)
-                    .filter(d -> filter.inStock() == null || (d.stock() > 0) == filter.inStock())
-                    .sorted((a, b) -> a.name().compareToIgnoreCase(b.name()))
-                    .toList();
-            int from = Math.min(pageQuery.page() * pageQuery.size(), matches.size());
-            int to = Math.min(from + pageQuery.size(), matches.size());
-            return new PageResult<>(matches.subList(from, to), pageQuery.page(), pageQuery.size(), matches.size());
-        }
+        assertEquals(34, after.stock());
+        assertEquals(2, movements.saved.size()); // estoque inicial + esta entrada
+        assertEquals(24, movements.saved.get(1).quantity());
+    }
 
-        @Override
-        public boolean existsById(String id) {
-            return data.containsKey(id);
-        }
+    @Test
+    void exitDecreasesStock() {
+        Drink drink = service.create("Pepsi", null, BigDecimal.TEN, 10);
 
-        @Override
-        public void deleteById(String id) {
-            data.remove(id);
-        }
+        Drink after = service.moveStock(drink.id(), MovementType.OUT, 10);
 
-        @Override
-        public boolean existsByName(String name) {
-            return data.values().stream().anyMatch(d -> sameName(d.name(), name));
-        }
+        assertEquals(0, after.stock());
+    }
 
-        @Override
-        public boolean existsByNameAndIdNot(String name, String id) {
-            return data.values().stream().anyMatch(d -> sameName(d.name(), name) && !d.id().equals(id));
-        }
+    @Test
+    void exitGreaterThanStockIsRejectedAndChangesNothing() {
+        Drink drink = service.create("Pepsi", null, BigDecimal.TEN, 10);
 
-        private static boolean sameName(String a, String b) {
-            return normalize(a).equals(normalize(b));
-        }
+        InsufficientStockException ex = assertThrows(InsufficientStockException.class,
+                () -> service.moveStock(drink.id(), MovementType.OUT, 11));
 
-        private static String normalize(String s) {
-            return Normalizer.normalize(s.trim(), Normalizer.Form.NFD).replaceAll("\\p{M}", "").toLowerCase();
-        }
+        assertTrue(ex.getMessage().contains("disponível 10"));
+        assertEquals(10, service.getById(drink.id()).stock());
+        assertEquals(1, movements.saved.size()); // só o estoque inicial
+    }
+
+    @Test
+    void movementRejectsZeroOrNegativeQuantity() {
+        Drink drink = service.create("Pepsi", null, BigDecimal.TEN, 10);
+
+        assertThrows(IllegalArgumentException.class, () -> service.moveStock(drink.id(), MovementType.IN, 0));
+        assertThrows(IllegalArgumentException.class, () -> service.moveStock(drink.id(), MovementType.OUT, -5));
+        assertEquals(10, service.getById(drink.id()).stock());
     }
 
     @Test

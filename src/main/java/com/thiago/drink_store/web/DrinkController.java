@@ -22,6 +22,8 @@ import com.thiago.drink_store.domain.model.PageQuery;
 import com.thiago.drink_store.infrastructure.config.OpenApiConfig;
 import com.thiago.drink_store.web.dto.DrinkRequest;
 import com.thiago.drink_store.web.dto.DrinkResponse;
+import com.thiago.drink_store.web.dto.DrinkUpdateRequest;
+import com.thiago.drink_store.web.dto.StockMovementRequest;
 import com.thiago.drink_store.web.dto.PageResponse;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -92,15 +94,26 @@ public class DrinkController {
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Atualiza uma bebida", security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
+    @Operation(summary = "Atualiza nome, descrição e preço (o estoque muda só por movimentação)", security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
     @ApiResponse(responseCode = "200", description = "Bebida atualizada")
     @ApiResponse(responseCode = "400", description = "Dados inválidos", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "Token ausente, inválido ou expirado", content = @Content)
     @ApiResponse(responseCode = "404", description = "Bebida não encontrada", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "Já existe outra bebida com esse nome", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
-    public DrinkResponse update(@PathVariable String id, @Valid @RequestBody DrinkRequest request) {
-        return DrinkResponse.from(drinkService.update(
-                id, request.name(), request.description(), request.price(), request.stock()));
+    public DrinkResponse update(@PathVariable String id, @Valid @RequestBody DrinkUpdateRequest request) {
+        return DrinkResponse.from(drinkService.update(id, request.name(), request.description(), request.price()));
+    }
+
+    @PostMapping("/{id}/movements")
+    @Operation(summary = "Registra uma entrada (IN) ou saída (OUT) de estoque",
+            security = @SecurityRequirement(name = OpenApiConfig.BEARER_AUTH))
+    @ApiResponse(responseCode = "200", description = "Movimentação registrada; devolve a bebida com o estoque novo")
+    @ApiResponse(responseCode = "400", description = "Tipo ou quantidade inválidos", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "Token ausente, inválido ou expirado", content = @Content)
+    @ApiResponse(responseCode = "404", description = "Bebida não encontrada", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Saída maior que o estoque disponível", content = @Content(schema = @Schema(implementation = ProblemDetail.class)))
+    public DrinkResponse moveStock(@PathVariable String id, @Valid @RequestBody StockMovementRequest request) {
+        return DrinkResponse.from(drinkService.moveStock(id, request.type(), request.quantity()));
     }
 
     @DeleteMapping("/{id}")

@@ -47,6 +47,8 @@ O **Drink Store** é uma API REST que gerencia o catálogo de bebidas de uma loj
 ### ✨ Funcionalidades
 
 - ✅ CRUD completo de bebidas (nome, descrição, preço e estoque)
+- 📦 **Entradas e saídas** de estoque, com bloqueio de saída maior que o estoque (seguro mesmo com requisições simultâneas)
+- 📊 **Dashboard**: valor total do estoque, unidades, produtos zerados e entradas/saídas no período
 - 📄 Listagem **paginada**, com **filtros** (nome, faixa de preço, em estoque) e **ordenação**
 - 🚫 Bloqueio de bebidas duplicadas: nome único, sem diferenciar maiúsculas, minúsculas **e acentos** ("guarana" = "Guaraná")
 - 🕒 Datas de cadastro e de última alteração preenchidas automaticamente
@@ -57,7 +59,7 @@ O **Drink Store** é uma API REST que gerencia o catálogo de bebidas de uma loj
 - ☁️ Persistência no MongoDB Atlas, com preço armazenado como `Decimal128` (sem erro de arredondamento)
 - 🩺 Health check em `/actuator/health`
 - 🔑 Configuração por arquivo `.env`, fora do versionamento
-- 🧪 35 testes: unidade (sem banco) e integração (MongoDB real no Docker), rodando no GitHub Actions a cada push
+- 🧪 64 testes: unidade (sem banco) e integração (MongoDB real no Docker), rodando no GitHub Actions a cada push
 
 ---
 
@@ -115,6 +117,7 @@ JWT_SECRET=cole-aqui-uma-chave-aleatoria-longa
 # Opcionais
 # JWT_EXPIRATION=1h
 # CORS_ALLOWED_ORIGINS=http://localhost:4200,https://meu-front.com
+# APP_TIMEZONE=America/Sao_Paulo
 ```
 
 > [!CAUTION]
@@ -152,8 +155,10 @@ Para explorar e testar a API pelo navegador, abra **http://localhost:8080/swagge
 | ![GET](https://img.shields.io/badge/GET-0F9D58?style=flat-square) | `/api/drinks/{id}` | 🌐 | Busca uma bebida pelo id | `200` |
 | ![POST](https://img.shields.io/badge/POST-F4B400?style=flat-square) | `/api/auth/login` | 🌐 | Faz login e devolve um token JWT | `200` |
 | ![POST](https://img.shields.io/badge/POST-F4B400?style=flat-square) | `/api/drinks` | 🔒 | Cadastra uma bebida | `201` |
-| ![PUT](https://img.shields.io/badge/PUT-4285F4?style=flat-square) | `/api/drinks/{id}` | 🔒 | Atualiza uma bebida | `200` |
+| ![PUT](https://img.shields.io/badge/PUT-4285F4?style=flat-square) | `/api/drinks/{id}` | 🔒 | Atualiza nome, descrição e preço | `200` |
+| ![POST](https://img.shields.io/badge/POST-F4B400?style=flat-square) | `/api/drinks/{id}/movements` | 🔒 | Entrada ou saída de estoque | `200` |
 | ![DELETE](https://img.shields.io/badge/DELETE-DB4437?style=flat-square) | `/api/drinks/{id}` | 🔒 | Exclui uma bebida | `204` |
+| ![GET](https://img.shields.io/badge/GET-0F9D58?style=flat-square) | `/api/dashboard` | 🌐 | Resumo do estoque e das movimentações | `200` |
 | ![GET](https://img.shields.io/badge/GET-0F9D58?style=flat-square) | `/actuator/health` | 🌐 | Status da aplicação | `200` |
 | ![GET](https://img.shields.io/badge/GET-0F9D58?style=flat-square) | `/swagger-ui.html` | 🌐 | Documentação interativa | `200` |
 
@@ -237,19 +242,77 @@ A resposta vem dentro de uma página:
 | `name` | texto | obrigatório, até 100 caracteres, único (ignora maiúsculas e acentos) |
 | `description` | texto | opcional, até 500 caracteres |
 | `price` | decimal | obrigatório, maior ou igual a zero, até 2 casas decimais |
-| `stock` | inteiro | obrigatório, maior ou igual a zero |
+| `stock` | inteiro | **só no cadastro (POST)**: estoque inicial, maior ou igual a zero. É registrado como uma entrada |
 
 `id`, `createdAt` e `updatedAt` são gerados pela API e não devem ser enviados.
+
+> [!IMPORTANT]
+> O `PUT` altera só nome, descrição e preço. Se o corpo trouxer `stock`, ele é ignorado: o estoque muda **apenas** por entrada e saída.
+
+### 📦 Entradas e saídas de estoque
+
+```http
+POST /api/drinks/{id}/movements
+Authorization: Bearer <token>
+
+{ "type": "IN", "quantity": 24 }
+```
+
+| Campo | Regra |
+|---|---|
+| `type` | `IN` (entrada, soma ao estoque) ou `OUT` (saída, subtrai do estoque) |
+| `quantity` | inteiro maior que zero |
+
+A resposta é a bebida com o estoque atualizado. Uma saída maior que o estoque disponível é recusada com `409` e nada é alterado. A conferência e a subtração são feitas pelo MongoDB numa única operação, então duas saídas simultâneas nunca deixam o estoque negativo.
+
+Cada movimentação fica salva na coleção `stock_movements`, que alimenta o dashboard.
+
+### 📊 Dashboard
+
+```http
+GET /api/dashboard?from=2026-12-01&to=2026-12-31
+```
+
+```json
+{
+  "totalProducts": 42,
+  "totalUnits": 3150,
+  "totalStockValue": 18750.00,
+  "outOfStock": 3,
+  "period": { "from": "2026-12-01", "to": "2026-12-31" },
+  "entries": 1200,
+  "exits": 850
+}
+```
+
+| Campo | O que é |
+|---|---|
+| `totalProducts` | bebidas cadastradas |
+| `totalUnits` | soma do estoque de todas as bebidas |
+| `totalStockValue` | soma de `preço × estoque` |
+| `outOfStock` | bebidas com estoque zero |
+| `entries` / `exits` | unidades que entraram e saíram no período |
+
+`from` e `to` são opcionais (formato `AAAA-MM-DD`, `to` inclusive). Sem eles, o período vai do dia 1 do mês atual até hoje. Os dias seguem o fuso de `APP_TIMEZONE` (padrão `America/Sao_Paulo`). Os totais do estoque são sempre os de agora; só `entries` e `exits` dependem do período.
 
 <details>
 <summary><b>💡 Exemplos com curl</b> (clique para abrir)</summary>
 
 <br>
 
+**Fazer login e guardar o token**
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"admin","password":"SUA_SENHA"}' | sed 's/.*"accessToken":"\([^"]*\)".*/\1/')
+```
+
 **Cadastrar uma bebida**
 
 ```bash
-curl -u admin:SUA_SENHA -X POST http://localhost:8080/api/drinks \
+curl -X POST http://localhost:8080/api/drinks \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"name":"Coca-Cola","description":"Lata 350ml","price":5.50,"stock":10}'
 ```
@@ -279,15 +342,32 @@ curl "http://localhost:8080/api/drinks?minPrice=4&maxPrice=6&sort=price"
 **Atualizar uma bebida**
 
 ```bash
-curl -u admin:SUA_SENHA -X PUT http://localhost:8080/api/drinks/6b25a4bf97958bc836e62ed6 \
+curl -X PUT http://localhost:8080/api/drinks/6b25a4bf97958bc836e62ed6 \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"name":"Coca-Cola Zero","description":"Lata 350ml","price":5.90,"stock":8}'
+  -d '{"name":"Coca-Cola Zero","description":"Lata 350ml","price":5.90}'
+```
+
+**Dar entrada de 24 unidades**
+
+```bash
+curl -X POST http://localhost:8080/api/drinks/6b25a4bf97958bc836e62ed6/movements \
+  -H "Authorization: Bearer $TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"type":"IN","quantity":24}'
+```
+
+**Ver o dashboard**
+
+```bash
+curl "http://localhost:8080/api/dashboard?from=2026-12-01&to=2026-12-31"
 ```
 
 **Excluir uma bebida**
 
 ```bash
-curl -u admin:SUA_SENHA -X DELETE http://localhost:8080/api/drinks/6b25a4bf97958bc836e62ed6
+curl -X DELETE http://localhost:8080/api/drinks/6b25a4bf97958bc836e62ed6 \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 </details>
@@ -327,7 +407,7 @@ Quando o corpo tem campos inválidos, a resposta lista **cada campo e o motivo**
 | `400` | Campos inválidos, JSON mal formatado ou parâmetro de listagem inválido (ex.: `?sort=xyz`, `?minPrice=abc`) |
 | `401` | Login com usuário ou senha errados, ou rota 🔒 sem token, com token inválido ou expirado |
 | `404` | Bebida não encontrada |
-| `409` | Já existe uma bebida com o mesmo nome (sem diferenciar maiúsculas, minúsculas e acentos) |
+| `409` | Já existe uma bebida com o mesmo nome (sem diferenciar maiúsculas, minúsculas e acentos), ou saída maior que o estoque |
 
 </details>
 
@@ -354,20 +434,20 @@ flowchart LR
     Client([👤 Cliente HTTP]) --> Web
 
     subgraph Web["🌐 web"]
-        Controller[DrinkController]
+        Controller[DrinkController<br/>DashboardController]
     end
 
     subgraph App["⚙️ application"]
-        Service[DrinkService]
+        Service[DrinkService<br/>DashboardService]
     end
 
     subgraph Domain["💎 domain"]
         Drink[Drink]
-        Port[[DrinkRepository]]
+        Port[[DrinkRepository<br/>StockMovementRepository]]
     end
 
     subgraph Infra["🔌 infrastructure"]
-        Adapter[MongoDrinkRepository]
+        Adapter[MongoDrinkRepository<br/>MongoStockMovementRepository]
     end
 
     Controller --> Service
@@ -380,7 +460,7 @@ flowchart LR
 | Camada | Responsabilidade | Depende de |
 |---|---|---|
 | 💎 `domain` | Regras de negócio. Java puro, sem Spring | nada |
-| ⚙️ `application` | Casos de uso (criar, listar, editar, excluir) | `domain` |
+| ⚙️ `application` | Casos de uso (criar, listar, editar, excluir, movimentar estoque, dashboard) | `domain` |
 | 🔌 `infrastructure` | MongoDB, segurança e configuração do Spring | `domain`, `application` |
 | 🌐 `web` | Controller REST, DTOs e tratamento de erros | `application`, `domain` |
 
@@ -393,23 +473,30 @@ flowchart LR
 src/main/java/com/thiago/drink_store
 ├── 💎 domain/
 │   ├── model/                Drink (entidade e validações), DrinkFilter,
-│   │                         DrinkSortField, PageQuery, PageResult
-│   ├── repository/           DrinkRepository (interface / porta)
-│   └── exception/            DrinkNotFoundException, DrinkAlreadyExistsException
+│   │                         DrinkSortField, PageQuery, PageResult,
+│   │                         StockMovement, MovementType, InventoryTotals,
+│   │                         MovementTotals, DashboardSummary
+│   ├── repository/           DrinkRepository, StockMovementRepository (portas)
+│   └── exception/            DrinkNotFoundException, DrinkAlreadyExistsException,
+│                             InsufficientStockException
 ├── ⚙️ application/
-│   └── DrinkService          Casos de uso
+│   ├── DrinkService          Casos de uso das bebidas e do estoque
+│   └── DashboardService      Números do dashboard
 ├── 🔌 infrastructure/
 │   ├── persistence/          DrinkDocument, MongoDrinkRepository,
-│   │                         DrinkIndexInitializer (índice de nome único)
+│   │                         DrinkIndexInitializer (índice de nome único),
+│   │                         StockMovementDocument, MongoStockMovementRepository
 │   ├── security/             JwtTokenService (gera os tokens)
 │   └── config/               SecurityConfig (JWT, CORS), OpenApiConfig,
 │                             UseCaseConfig, MongoConnectionCheck
 └── 🌐 web/
     ├── DrinkController       Endpoints REST
     ├── AuthController        Login (POST /api/auth/login)
+    ├── DashboardController   GET /api/dashboard
     ├── GlobalExceptionHandler
-    └── dto/                  DrinkRequest, DrinkResponse, PageResponse,
-                              LoginRequest, LoginResponse
+    └── dto/                  DrinkRequest, DrinkUpdateRequest, DrinkResponse,
+                              PageResponse, StockMovementRequest,
+                              DashboardResponse, LoginRequest, LoginResponse
 ```
 
 </details>
@@ -427,10 +514,11 @@ src/main/java/com/thiago/drink_store
 
 | Teste | O que cobre | Qtd. | Precisa de |
 |---|---|:---:|---|
-| `DrinkTest` | Regras do domínio: entidade, filtros, paginação | 10 | nada |
-| `DrinkServiceTest` | Casos de uso, com repositório em memória | 9 | nada |
+| `DrinkTest` | Regras do domínio: entidade, movimentação, filtros, paginação | 12 | nada |
+| `DrinkServiceTest` | Casos de uso, incluindo entradas e saídas, com repositórios em memória | 15 | nada |
+| `DashboardServiceTest` | Totais do dashboard, período padrão e limites dos dias no fuso | 4 | nada |
 | `JwtSecurityTest` | Geração e validação do token: assinatura, expiração e tamanho da chave | 4 | nada |
-| `DrinkApiIntegrationTest` | A API de ponta a ponta: CRUD, login JWT, CORS, validação, paginação, filtros, ordenação, duplicidade e Swagger | 20 | Docker |
+| `DrinkApiIntegrationTest` | A API de ponta a ponta: CRUD, entradas e saídas, dashboard, login JWT, CORS, validação, paginação, filtros, ordenação, duplicidade e Swagger | 28 | Docker |
 | `DrinkStoreApplicationTests` | Sobe a aplicação inteira | 1 | Docker |
 
 Os testes de integração usam o **Testcontainers**, que sobe um MongoDB temporário no Docker. Eles **não** usam o Atlas nem o `.env`. Se o Docker não estiver rodando, esses testes são pulados, e os demais rodam normalmente.

@@ -12,8 +12,10 @@ import org.junit.jupiter.api.Test;
 import com.thiago.drink_store.domain.model.Drink;
 import com.thiago.drink_store.domain.model.DrinkFilter;
 import com.thiago.drink_store.domain.model.DrinkSortField;
+import com.thiago.drink_store.domain.model.MovementType;
 import com.thiago.drink_store.domain.model.PageQuery;
 import com.thiago.drink_store.domain.model.PageResult;
+import com.thiago.drink_store.domain.model.StockMovement;
 
 import java.util.List;
 
@@ -52,15 +54,29 @@ class DrinkTest {
     }
 
     @Test
-    void updateKeepsIdAndCreatedAtAndChangesUpdatedAt() {
+    void updateKeepsIdStockAndCreatedAtAndChangesUpdatedAt() {
         Drink drink = new Drink("abc", "Suco", null, BigDecimal.TEN, 5, T1, T1);
 
-        Drink updated = drink.update("Suco de Uva", "1L", new BigDecimal("12.00"), 3, T2);
+        Drink updated = drink.update("Suco de Uva", "1L", new BigDecimal("12.00"), T2);
 
         assertEquals("abc", updated.id());
         assertEquals("Suco de Uva", updated.name());
+        assertEquals(5, updated.stock());
         assertEquals(T1, updated.createdAt());
         assertEquals(T2, updated.updatedAt());
+    }
+
+    @Test
+    void movementDeltaIsPositiveForEntryAndNegativeForExit() {
+        assertEquals(24, StockMovement.create("d1", MovementType.IN, 24, T1).stockDelta());
+        assertEquals(-6, StockMovement.create("d1", MovementType.OUT, 6, T1).stockDelta());
+    }
+
+    @Test
+    void movementRejectsInvalidData() {
+        assertThrows(IllegalArgumentException.class, () -> StockMovement.create("d1", MovementType.IN, 0, T1));
+        assertThrows(IllegalArgumentException.class, () -> StockMovement.create("d1", null, 1, T1));
+        assertThrows(IllegalArgumentException.class, () -> StockMovement.create(" ", MovementType.IN, 1, T1));
     }
 
     @Test

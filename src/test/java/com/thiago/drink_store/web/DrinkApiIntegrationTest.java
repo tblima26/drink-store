@@ -30,6 +30,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.thiago.drink_store.TestcontainersConfiguration;
 import com.thiago.drink_store.infrastructure.persistence.DrinkDocument;
+import com.thiago.drink_store.infrastructure.persistence.StockMovementDocument;
 
 /**
  * Testa a API de ponta a ponta (HTTP -> controller -> service -> MongoDB real no Docker).
@@ -55,6 +56,7 @@ class DrinkApiIntegrationTest {
     void setUp() throws Exception {
         // remove os documentos, mas mantém a coleção e o índice único
         mongoTemplate.remove(new Query(), DrinkDocument.class);
+        mongoTemplate.remove(new Query(), StockMovementDocument.class);
         admin = bearer(login("admin-teste", "senha-teste"));
     }
 
@@ -73,13 +75,15 @@ class DrinkApiIntegrationTest {
     }
 
     @Test
-    void updatesDrink() throws Exception {
+    void updatesDrinkButNotItsStock() throws Exception {
         String id = createDrink("Coca-Cola", "5.50", 10);
 
+        // mesmo mandando "stock": 8, o PUT não altera o estoque
         mvc.perform(json(put("/api/drinks/" + id), drinkJson("Coca-Cola Zero", "5.90", 8)).with(admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Coca-Cola Zero"))
-                .andExpect(jsonPath("$.stock").value(8));
+                .andExpect(jsonPath("$.price").value(5.90))
+                .andExpect(jsonPath("$.stock").value(10));
     }
 
     @Test
@@ -90,6 +94,96 @@ class DrinkApiIntegrationTest {
         mvc.perform(get("/api/drinks/" + id))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail", containsString("Bebida não encontrada")));
+    }
+
+    // ---------- Entradas e saídas ----------
+
+    @Test
+    void entryAndExitChangeStock() throws Exception {
+        String id = createDrink("Pepsi", "4.50", 10);
+
+        mvc.perform(json(post("/api/drinks/" + id + "/movements"), movementJson("IN", 24)).with(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stock").value(34));
+
+        mvc.perform(json(post("/api/drinks/" + id + "/movements"), movementJson("OUT", 30)).with(admin))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stock").value(4));
+    }
+
+    @Test
+    void exitGreaterThanStockReturns409() throws Exception {
+        String id = createDrink("Pepsi", "4.50", 3);
+
+        mvc.perform(json(post("/api/drinks/" + id + "/movements"), movementJson("OUT", 5)).with(admin))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail", containsString("Estoque insuficiente")));
+
+        mvc.perform(get("/api/drinks/" + id)).andExpect(jsonPath("$.stock").value(3));
+    }
+
+    @Test
+    void invalidMovementReturns400() throws Exception {
+        String id = createDrink("Pepsi", "4.50", 3);
+
+        mvc.perform(json(post("/api/drinks/" + id + "/movements"), "{\"type\":null,\"quantity\":0}").with(admin))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors", hasSize(2)));
+    }
+
+    @Test
+    void movementOnMissingDrinkReturns404() throws Exception {
+        mvc.perform(json(post("/api/drinks/000000000000000000000000/movements"), movementJson("IN", 1)).with(admin))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void movementWithoutLoginReturns401() throws Exception {
+        String id = createDrink("Pepsi", "4.50", 3);
+
+        mvc.perform(json(post("/api/drinks/" + id + "/movements"), movementJson("IN", 1)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    // ---------- Dashboard ----------
+
+    @Test
+    void dashboardShowsTotalsWithoutLogin() throws Exception {
+        String coca = createDrink("Coca-Cola", "5.50", 10); // entrada de 10
+        createDrink("Pepsi", "4.00", 5);                     // entrada de 5
+        createDrink("Sprite", "3.00", 0);                    // sem entrada
+        mvc.perform(json(post("/api/drinks/" + coca + "/movements"), movementJson("OUT", 4)).with(admin))
+                .andExpect(status().isOk());
+
+        // Coca: 6 × 5,50 = 33,00 | Pepsi: 5 × 4,00 = 20,00 | Sprite: 0
+        mvc.perform(get("/api/dashboard"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalProducts").value(3))
+                .andExpect(jsonPath("$.totalUnits").value(11))
+                .andExpect(jsonPath("$.totalStockValue").value(53.00))
+                .andExpect(jsonPath("$.outOfStock").value(1))
+                .andExpect(jsonPath("$.entries").value(15))
+                .andExpect(jsonPath("$.exits").value(4))
+                .andExpect(jsonPath("$.period.from", notNullValue()));
+    }
+
+    @Test
+    void dashboardWithPeriodInThePastHasNoMovements() throws Exception {
+        createDrink("Coca-Cola", "5.50", 10);
+
+        mvc.perform(get("/api/dashboard").param("from", "2020-01-01").param("to", "2020-01-31"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.period.from").value("2020-01-01"))
+                .andExpect(jsonPath("$.entries").value(0))
+                .andExpect(jsonPath("$.totalUnits").value(10)); // o estoque atual não depende do período
+    }
+
+    @Test
+    void dashboardRejectsInvalidPeriod() throws Exception {
+        mvc.perform(get("/api/dashboard").param("from", "2026-12-10").param("to", "2026-12-01"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/dashboard").param("from", "10/12/2026"))
+                .andExpect(status().isBadRequest());
     }
 
     // ---------- Segurança ----------
@@ -298,6 +392,12 @@ class DrinkApiIntegrationTest {
             request.addHeader(HttpHeaders.AUTHORIZATION, "Bearer " + token);
             return request;
         };
+    }
+
+    private static String movementJson(String type, int quantity) {
+        return """
+                {"type":"%s","quantity":%d}
+                """.formatted(type, quantity);
     }
 
     private static String loginJson(String username, String password) {

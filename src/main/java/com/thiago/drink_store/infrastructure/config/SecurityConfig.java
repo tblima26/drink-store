@@ -43,7 +43,7 @@ import com.thiago.drink_store.infrastructure.security.JwtTokenService;
  * Segurança com JWT:
  * - POST /api/auth/login recebe usuário e senha e devolve um token;
  * - o front envia "Authorization: Bearer &lt;token&gt;" em POST, PUT e DELETE;
- * - leitura (GET), health check e Swagger são públicos.
+ * - leitura (GET das bebidas e do dashboard), health check e Swagger são públicos.
  */
 @Configuration
 public class SecurityConfig {
@@ -59,7 +59,7 @@ public class SecurityConfig {
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/drinks/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/drinks/**", "/api/dashboard").permitAll()
                         .anyRequest().authenticated())
                 // valida o header "Authorization: Bearer <token>"
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(withDefaults()));

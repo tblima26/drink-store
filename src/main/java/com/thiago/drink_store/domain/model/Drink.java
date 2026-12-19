@@ -34,8 +34,11 @@ public record Drink(
         return new Drink(null, name, description, price, stock, now, now);
     }
 
-    /** Devolve uma cópia com os dados atualizados, mantendo o id e a data de criação. */
-    public Drink update(String name, String description, BigDecimal price, int stock, Instant now) {
+    /**
+     * Devolve uma cópia com os dados atualizados, mantendo o id, o estoque e a data de criação.
+     * O estoque não muda aqui: só por entrada ou saída (StockMovement).
+     */
+    public Drink update(String name, String description, BigDecimal price, Instant now) {
         return new Drink(id, name, description, price, stock, createdAt, now);
     }
 }
